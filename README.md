@@ -1,0 +1,242 @@
+# TOCA Race Driver 2 PS2 recompilation
+
+## Changes in v1.0.23
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.23)
+
+**Linux:** If RecompLauncher stopped with "Linux tools are missing, outdated or damaged" after a complete setup, this update repairs the installation by itself during its setup, and your memory card stays as it is.
+
+Setup on Linux now also works on systems without `ar` and the other binutils programs, such as SteamOS.
+
+When RecompLauncher starts the game on Windows, no empty console window stays beside it any more. The console can still flash for a moment at the start. The launcher profile now also says that **Play** opens the game directly.
+
+After a save, the copy of the memory card is prepared over several frames instead of all at once. This is meant to shorten the pause that can follow a save.
+
+The Windows, Linux and macOS packages now carry the same icon as the Quiver page.
+
+Setup runs once more after this update. Your disc and saves stay in place.
+
+## Changes in v1.0.22
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.22)
+
+At higher internal resolutions the renderer can now group more small indexed sprites. In the PAL Mustang Challenge grid test at Laguna Seca, fewer video memory copies improved 6× throughput. First presentation can still pause. Use a lower scale if the race runs slowly.
+
+On NVIDIA GPUs, loading a native-resolution checkpoint at 6× or 8× now transfers the original image once and expands it on the GPU. This reduces the time and memory needed to restore the picture.
+
+The audio queue can now keep playing through a brief stall even when the game is already below full speed. This reduces short gaps in the sound. Sustained slowdowns can still interrupt playback.
+
+On Windows, choose **Skip this screen next time** in the portable disc picker. Hold **Shift** when opening the EXE to change settings or select another disc. If the image moves, the picker opens again.
+
+## Changes in v1.0.21
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.21)
+
+Windows now checks the installed build tools before use. If direct launch detects damage, run setup again to restore the affected tools from verified archives. The portable Linux SDK now checks installed files and compiler wrappers. Run `--prepare` once after updating to refresh an older SDK. Your disc and saves stay in place.
+
+## Changes in v1.0.20
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.20)
+
+Starting at 6× or 8× now prepares the 4× shaders before racing. Switching down to 4× can also keep the image transfer on the GPU on supported Windows NVIDIA systems. This trades a little more startup work for a shorter pause during the race.
+
+If the starting grid still slows down at 6×, try 4×. Your chosen scale stays under your control. [Laguna Seca test results](https://github.com/PipeKnight/toca-race-driver-2/blob/v1.0.20/docs/ultra-step-down.md)
+
+## Changes in v1.0.19
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.19)
+
+The Windows launcher uses an accelerated SDL window copy from the first launch when you choose Vulkan at 1× or 2×. Vulkan still renders the scene. An explicit `--presentation standard` or `--presentation sdl` overrides this choice. Low Spec and single-threaded runs keep their existing behavior.
+
+On the PAL Laguna Seca Mustang grid, dropping the render scale from 6× to 4× restored near-50 FPS on the test PC. If your sound stretches, try lowering the scale first. The standalone disc picker now saves the render scale and graphics API.
+
+Edge smoothing now accounts for the area covered by each output pixel when downscaling. The standalone Windows disc picker remembers your graphics API and render scale.
+
+## Changes in v1.0.18
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.18)
+
+The runtime now handles common linear transfers and repeated row fills more efficiently. New optional audio diagnostics distinguish inactive voices from voices running at zero register volume. These changes do not guarantee higher frame rates. The standalone Windows disc picker now remembers fullscreen or windowed mode and the race camera, 16:9 request or original 4:3 setting. A standalone play launch with --disc uses these preferences, initially fullscreen with a wide race camera. Explicit display flags override the defaults. Managed and direct launches keep their own settings.
+
+## Changes in v1.0.17
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.17)
+
+At 2× and higher, small indexed HUD sprites that shrink their source textures can keep fine strokes inside each pixel. This does not replace the original fonts. Native-scale GPU readback now shares a submission with preceding draws when possible. The desktop runtime also gains stereo voice diagnostics. Manual resolution changes can reuse shader pipelines at 1× through 4×.
+
+## Changes in v1.0.16
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.16)
+
+Choose 6× Ultra or 8× Extreme for higher internal resolution. The new road and mip filtering options help tune texture detail at a distance. The renderer checks GPU limits, warms up shaders and can return to 1× if a high scale fails. Windows setup also checks and repairs cached launcher files. Eligible 6× race scenes use a faster triangle renderer on discrete NVIDIA GPUs on Windows. The existing renderer still handles unsupported batches.
+
+## Changes in v1.0.15
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.15)
+
+Windows launch reports now show brief drops in refresh rate and how long audio playback needed tempo correction. With optional hitch tracing enabled, the report separates event polling, graphics submission and presentation delays.
+
+## Changes in v1.0.14
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.14)
+
+Windows setup and direct play now restore a missing libwinpthread-1.dll from the local toolchain for runners built with RetroAchievements. The repair retries brief file locks. Diagnostic logs capture graphics stalls and audio interruptions. Keep your existing data folder and saves when updating.
+
+## Changes in v1.0.13
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.13)
+
+Press **F10** in the game window to sign in to RetroAchievements in Casual mode. **Shift+F10** signs out. Use an in-game memory card to continue. Loading a save state disables achievements until restart. The client is optional and requires a recognized disc and an active set. [Setup and limitations](https://github.com/PipeKnight/toca-race-driver-2/blob/v1.0.13/docs/retroachievements.md).
+
+Low Spec and state restores now finish mipmap shader compilation before the first frame to avoid an in-race stall. Startup can take longer.
+
+## Changes in v1.0.12
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.12)
+
+The runtime compiler now receives the camera header when a new part of the game loads. This prevents a missing `ps2/wide.hpp` error that could stop a race even with the standard camera. Run setup again after updating to rebuild the runner. Keep your saves.
+
+Open **F1 → Change keys → Gamepad buttons** to swap any two face buttons, shoulder buttons or stick clicks. The layout is saved across restarts. The quick menu keeps its original controls so you can always undo a swap. Classic and Racing Triggers both support the new layout. Analog pressure now rounds to the nearest byte. Full trigger travel now reaches 255 on the tested SDL controller.
+
+## Changes in v1.0.11
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.11)
+
+Open **F1 → Change keys → Gamepad buttons** to swap any two face buttons, shoulder buttons or stick clicks. The layout is saved across restarts. The quick menu keeps its original controls so you can always undo a swap. Classic and Racing Triggers both support the new layout. Analog pressure now rounds to the nearest byte. Full trigger travel now reaches 255 on the tested SDL controller.
+
+## Perspective texture filtering
+
+Use Auto for dynamic scaling or Low Spec for reduced GPU load. For a fixed scale, choose 1× through 4×, **6× Ultra** (--render-scale 6) or **8× Extreme** (--render-scale 8). The last two are session-only in the F1 menu. They reserve 576 MiB and 1024 MiB respectively for scale-dependent buffers, in addition to normal graphics memory. If the device rejects that reservation, the game starts at 1× or keeps the previous scale during play. A successful allocation does not guarantee full speed. Try 4× if the game clock slows down.
+
+Starting at 6× or 8× prepares both high-scale shader sets and a return to 1× when the device supports them. Set `PS2_PREWARM_ULTRA=0` to prepare only the selected scale for a shorter startup. Set `PS2_PREWARM_ULTRA=1` to prepare both high scales when starting at a fixed 1×–4×. Live switches can still pause during graphics memory transfers.
+
+If the graphics driver rejects a built-in shader during validation, the game skips further attempts at that scale until you restart. A failed memory allocation can be retried in the same session.
+
+In builds made from this checkout, try `--road-filter 2` or `--road-filter 4` to sample distant road textures along their projected major axis. Use `--road-filter off` to restore original sampling. These options work independently of internal resolution. They can affect other perspective textures and increase GPU load. The default is off.
+
+Use `--mip-filter guest` for the game's own mip settings, `base` for level zero or `blend` to interpolate existing levels. The last option has no effect on a surface with only a base texture.
+
+## Changes in v1.0.10
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.10)
+
+Choose **Low Spec (1x, fewer workers)** or **Low Spec (1x, single core)** under Internal resolution. On Windows and Linux you can also use `--render-scale low-spec` or `--render-scale low-spec-single`. Both limit background work and default to a 640 x 480 window unless you choose another size or fullscreen. Game effects and timing stay enabled. Compare with Native 1x on the same course. The single-core option combines drawing and game logic on one thread. Use it only if it improves frame times on your computer.
+
+## Changes in v1.0.9
+
+[Release files](https://github.com/PipeKnight/toca-race-driver-2/releases/tag/v1.0.9)
+
+Download the Windows portable EXE or Easy Setup ZIP, Linux x64 AppImage or tarball, or the new macOS 15+ Apple Silicon DMG. Each package prepares the game from your own PS2 ISO.
+
+Linux packages target x86-64. SteamOS gameplay is unverified. On macOS, install the Xcode command line tools and Homebrew under /opt/homebrew, then run `brew install bash coreutils gnu-sed cmake ninja sdl2 pkgconf python`. The app uses ad hoc signing without Apple notarization. CI checks the mounted app and launcher. A full race and save reload on a Mac still need testing.
+
+## Changes in v1.0.8
+
+The quick menu preserves buffered audio. The keyboard guide now shows the correct PS2 button labels. The updated PS2 runtime includes the shared display queue, interlaced frame transfer and exact vector math improvements. Auto Scale can now reduce internal resolution during a race. Allow time for setup to rebuild the local runtime and caches on the first launch after updating.
+
+## Changes in v1.0.7
+
+After setup, reopen the same RaceDriver2Recomp-Windows-x64.exe to play. The Windows guide now uses the download filename in the examples.
+
+The window title now shows the guest refresh target. Windows launcher reports group measured refresh rates by internal render size. A refresh can repeat an animation frame.
+
+## Checking FPS and internal resolution
+
+In windowed mode, compare fixed 1x and 2x on the same stretch of road.
+The title shows the measured guest refresh rate and its 50 or 60 Hz target.
+A refresh can repeat a picture. Use the rendered dimensions to check internal
+resolution separately from the window size.
+
+After a Windows session, look for a `[report]` line in the launcher output.
+For example, `refresh-2x=1024x896/59.9of60Hz/n=12` means a median of 59.9
+refreshes per second across 12 samples at that render size. Sampling skips
+startup, the F1 menu and scale transitions. For long logs only the beginning
+and end are read. Missing samples do not imply a zero frame rate.
+
+## Wide race camera
+
+Choose **Picture format → Wide race camera (fit window)** in RecompLauncher or run the EXE with `--wide-camera --fullscreen`. For a window try `--wide-camera --window-size 1680x720`. Run setup again before using `--direct`.
+
+This option expands the horizontal field of view to fit the window up to 32:9. The original vertical framing is preserved. The HUD stays near the center. Render scale and frame timing are independent. The default 4:3 mode and the old `--widescreen` request are still available.
+
+I compared a race camera at 21:9 with the same scene at 4:3 on Windows. Menus, replays, other cameras and other disc editions may differ. Objects near the edges can appear late if the game culls them. Use 4:3 to restore the original framing.
+
+## Changes in v1.0.6
+
+If frames freeze during presentation, try **Window presentation → SDL compatibility** or pass `--presentation sdl`. The GPU renders the game and SDL copies the final picture to the window in software. Start at 1x because the copy adds CPU work. Choose **Standard** to switch back. Avoid combining SDL with forced single-threaded execution or frame capture. That combination reduced the test replay from about 50 to 37 FPS.
+
+The runner now writes a snapshot of the memory card in the background after 50 quiet frames. Normal exit waits for pending saves. Existing card files and backups keep their format. Set `PS2_CARD_TIMING=1` to log validation, backup and replacement times.
+
+Open **F1 → Reset picture filters** and confirm the reset to restore the default picture look and text filter. The picture look changes immediately. The text filter takes effect on restart. Launch overrides, resolution, fullscreen mode and controller bindings stay in place.
+
+If loud sounds crackle, try **F1 → Mix headroom**. Start with 3 dB and raise it to 6, 9 or 12 dB if needed. Higher values make the whole mix quieter so peaks have more room before clipping. The change takes effect on resume and is saved as `mix_headroom_db` in `keys.ini`. Choose 0 dB for original volume. This setting cannot restore distortion in the original recording or prevent stalls.
+
+The audio player can slow down sooner when a frame blocks sound production. It shortens the search for matching audio samples when the buffer is nearly empty and reduces the extra latency after a stall. This helps with brief interruptions. A long graphics or disk stall can still cause silence.
+
+In a standalone Windows build from this branch, the disc picker also remembers **Render scale** and **Graphics API**. Start with **Use game settings** and **Automatic**. If the race slows down and the sound stretches, lower the scale first. Compare graphics APIs at the same scale. The picker also saves these choices for standalone `--disc` launches. Explicit options or environment settings take precedence. RecompLauncher keeps its own settings.
+
+If Direct3D 12 stalls on Windows, try **Graphics API → Vulkan** in RecompLauncher or pass `--graphics-api vulkan`. The Windows executable also accepts `--graphics-api dx12`. Choose Automatic to restore the usual platform behavior. A command-line choice of `--graphics-api auto` clears an inherited backend preference. The Linux launcher accepts `auto` and `vulkan`. Try the same car and track before comparing the two APIs.
+
+## Changes in v1.0.5
+
+Auto Scale starts at 2x and can switch to 1x during play. Each new Auto session starts at 2x.
+
+## Changes in v1.0.4
+
+Setup checks the cached libraries again after a failed repair, including empty files. A manual graphics backend choice also applies to the preparation run. Choose **Wheel and pedals** in the controller layout and press F6 to calibrate. To choose a window size independently of internal resolution, try `--window-size 2560x1440` or `--window-size 3440x1440`. The original aspect ratio is preserved on ultrawide monitors. Prepare once after upgrading to rebuild the local runner. Windows setup uses RemoteSigned and respects system policy. Motor output remains off by default. Virtual input and command tracing do not verify physical feedback.
+
+This project uses static recompilation to run the PS2 release of TOCA Race Driver 2 from the player's own disc on a modern computer. The initial reference is the PAL DTM Race Driver 2 disc, `SLES-52638` version `1.02`.
+
+The Windows 11 probe builds with the pinned [ps2-native-recomp v0.0.5 backend](https://github.com/exoteric33/ps2-native-recomp/releases/tag/v0.0.5). It completed the opening Hockenheimring event and both laps of the Road America career round on Direct3D 12 with recorded pad input. A cold launch restored the next round at Laguna Seca. The Road America replay also saved and loaded after restart. See the [Windows build and verification notes](docs/windows-probe.md) and [test plan](PLAN.md).
+
+The Windows release packages setup as one portable executable. [Download the Windows x64 EXE](https://github.com/PipeKnight/toca-race-driver-2/releases/latest/download/RaceDriver2Recomp-Windows-x64.exe) · [First-run instructions](docs/windows-preview.md)
+
+The native x86-64 Linux probe also started and loaded the same profile on Ubuntu 24.04 in WSL2 using the software renderer. See the [Linux build and verification notes](docs/linux-probe.md).
+
+Build outputs, local disc files, game data, saves, and test captures belong under `local/`. The tools read the original disc image from its existing location.
+
+## Steering wheel and pedals
+
+Choose **Wheel and pedals** under Controller layout or launch with
+`--controller-layout wheel`. Press **F6** in windowed mode and follow the title bar.
+See the [calibration guide](docs/wheel.md) for separate USB pedals, shared axes and testing.
+
+## Controller layout
+
+In RecompLauncher, choose **Controller layout → Racing triggers**, or launch with `--controller-layout racing-triggers`. The right trigger sends pressure to PS2 Cross and the left trigger sends pressure to PS2 Square. The original face buttons still work at full pressure. The game must use Cross and Square for acceleration and braking to use this preset. The classic layout maps the physical triggers to PS2 L2 and R2. With the racing layout, the keyboard can still send L2 and R2. This preset uses analog triggers on SDL-compatible controllers.
+
+On Windows, Easy Setup also prepares VU1 code for the opening Hockenheimring race on the PAL `SLES-52638` 1.02 disc. Setup builds this cache from your disc in a temporary game session. Expect extra time during the first setup.
+
+## Checking the render size
+
+After rebuilding the Windows runner from this source, check the window title during gameplay. The GPU path shows the active multiplier and the size of the image it generates before fitting it to the window. For example, `2x 1024x896` means the game supplied a 512 by 448 picture. The title samples the renderer about once a second. A brief transition can occur between samples.
+
+The window dimensions, the picture aspect ratio and the internal render scale are independent. Changing the output size alone cannot widen the camera view. When reporting a display issue, include the title reading, the scene and whether you used Auto. Remove personal paths before sharing logs.
+
+## Auto Scale
+
+Select **Auto (2x to 1x)** under Internal resolution or pass `--render-scale auto`. The renderer prepares 1x shaders at startup and can switch to 1x after sustained slow frames. Manual scales from 1x to 4x remain available. Your output size, aspect ratio and memory cards are independent of this setting. Older cache markers are ignored.
+
+## Low Spec settings
+
+See [Low Spec and single-core settings](docs/low-spec.md) for the two optional CPU profiles and a comparison procedure.
+
+## Gamepad button swaps
+
+Open **F1 → Change keys → Gamepad buttons**. On a controller, hold Select (Back) and press Start to open the quick menu. Use the D-pad to highlight a physical button, press the bottom face button to select it, then do the same for the second button. The two PS2 actions trade places. For example, swapping Bottom and Right moves Cross to the right face button and Circle to the bottom one.
+
+The right face button or Esc cancels an unfinished swap. **Restore gamepad buttons** asks for confirmation. The quick menu always uses the original controls, even if you swap Cross and Circle. The game's own menus use your swapped buttons.
+
+The four face buttons, both shoulders and both stick clicks share one layout across both ports. The game stores the layout as `pad_buttons` in `keys.ini`. Keyboard bindings, wheel calibration, analog triggers, Start, Select, D-pad and stick axes stay independent. The classic and racing trigger presets still work. With racing triggers, pressing the newly assigned Cross or Square overrides the corresponding partial trigger until you release the digital button.
+
+[RetroAchievements sign-in and race startup](docs/retroachievements.md)
+
+## License and attribution
+
+The original launcher code, build scripts, tests, patch contributions and documentation by PipeKnight are available under the [MIT License](LICENSE). I use AI coding tools to help implement and test the project.
+
+Upstream code retains its [original notice](patches/LICENSE). Third-party libraries, tools and embedded notices retain their respective licenses. The project license grants no rights to the original game, its data, trademarks, artwork or code generated from a player's copy. Supply your own compatible disc image.
+
+## Android
+
+[Android ARM64 development builds](android/README.md) target SLES-52638 v1.02. Android race and audio acceptance is still open.

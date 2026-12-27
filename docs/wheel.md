@@ -1,0 +1,149 @@
+# Steering wheel and pedals
+
+The optional **Wheel and pedals** layout reads raw SDL2 joystick axes on Windows and Linux.
+It feeds a DualShock 2 on port 1. Steering uses the left stick. Gas and brake press Cross
+and Square with pressure from 0 to 255. The game decides how it responds to pressure and
+can apply its own steering assist. Keep the original in-game pad bindings for this mapping.
+
+## First drive
+
+1. Connect the wheel and any separate USB pedals before starting. Check that the OS sees
+   them. If a pedal reports its position only after it moves, press and release it once.
+2. Select **Controller layout → Wheel and pedals** in a launcher that exposes this option,
+   or add `--controller-layout wheel` to the launch command. Use windowed mode for calibration.
+   Press F11 to leave full screen. Use the keyboard to navigate menus.
+3. At a quiet menu, press **F6**. Each instruction appears in the window title. Center the
+   wheel, release both pedals and press F6 again. Keep unrelated devices still.
+4. Hold the wheel at the left endpoint and press F6. Repeat at the right endpoint.
+   Center the wheel again. Press only the accelerator fully and press F6. Release it and
+   repeat for the brake. The wizard learns axis direction, endpoint and device for each.
+5. Press one button for each prompt in order, or press F6 to skip that prompt.
+   The targets are L1, R1, Circle, Cross and Start. The first two suit paddles if the
+   game uses those buttons to shift. Esc cancels calibration and retains the old settings.
+6. Release both pedals to enable driving. Reconnect any missing devices. If a device
+   change interrupts calibration, start again with F6. Turn gradually and test light
+   throttle, full throttle and braking before starting a race.
+
+Wheel mode reserves SDL joystick input for the wheel profile. Use **Classic** or **Racing
+triggers** to play with a normal gamepad. Keyboard buttons remain available. A digital
+Cross or Square overrides partial pedal pressure while held. A combined pedal axis can
+only represent one direction at a time. Independent axes allow simultaneous inputs.
+
+## Calibration and compatibility
+
+Settings are stored in `wheel.ini` next to `keys.ini`. Close the game before editing.
+The first line defaults to `wheel-v1 3 100`. The two numbers set the dead zone (0–20
+percent) and steering travel at full lock (25–100 percent). Try `wheel-v1 4 50` for
+a small center dead zone and full lock halfway through the calibrated travel.
+The remaining rows store the SDL GUID and occurrence number, axis or button index,
+rest position and endpoint. Recalibrate after changing drivers or swapping the order
+of identical devices. An invalid profile leaves the wheel inactive. If the title reports
+a save error, check write access to the settings directory.
+
+For optional USB force feedback in source builds, see the section below.
+Physical hardware compatibility still needs confirmation. When reporting results, include
+the game and version, OS, wheel model, pedal connection, whether centering and both pedal
+ranges work, and whether calibration survives a restart.
+
+## Repeating the input test
+
+Build the patched backend target `ps2padtest`. Run it three times with `PS2_PAD_PROFILE`
+set to `classic`, `racing-triggers` and `wheel`. Keep physical gamepads idle.
+The wheel suite attaches virtual SDL steering and pedal devices, steps through calibration
+and reads the guest pad protocol. It checks inverted axes, dead zone, independent and
+combined pedals, simultaneous digital input, release and disconnection. It uses a
+temporary profile. This test does not measure real hardware latency or force feedback.
+
+## Optional force feedback (source builds)
+
+TOCA Race Driver 2 (SLES-52638) selects the device used at the title
+screen. The pad-only menu sequence produced four startup packets and
+no driving forces. Starting with the mapped wheel buttons produced 200
+post-start packets in 5,325 frames, with levels from -69 to +118. A second test
+with earlier braking recorded 117 packets in 5,080 frames and slowed
+from 120 to 70 km/h before reaching the barrier.
+
+**Use the wheel to start the game.** Map Start and Cross in F6. Confirm
+the title screen with Start on the wheel, then use its first directional
+hat and Cross for the profile and tutorial. Keyboard directional keys can
+substitute for the hat. Pressing a pedal does not confirm a menu. If the
+game selected the pad, restart and use only the wheel for confirmation.
+To use the pad layout again, remove the FFB setting and restart.
+
+The normal wheel layout still works without USB emulation. No force is sent by default. This is a first
+implementation for physical testing. I have not verified direction or strength on a
+real wheel base.
+
+1. Calibrate steering and both pedals with F6 as described above. Verify the input-only
+   layout first. Use the keyboard in menus and keep the wheel centered.
+2. Start the new build with the same wheel profile and `PS2_WHEEL_FFB=trace`. This
+   connects a virtual Logitech Driving Force on PS2 USB port 1. It logs game output
+   without opening a haptic device. Check the game log for `[wheel-usb]` and `FX`.
+   The startup sweep should read `blocked`. During a stage, turn left and right and
+   look for new signed levels. If nothing follows the sweep, report the log first.
+3. To try the motor, exit the game. Limit torque in the wheel manufacturer's software,
+   keep the emergency stop accessible and start at the lowest setting. The percentage
+   controls the requested effect level. It does not specify torque in Nm.
+4. Set `PS2_WHEEL_FFB=1` before restarting. In a stage, center the wheel, release both
+   pedals, focus the window and press **F7**. The title shows the requested level.
+   Turn slightly. If the wheel pulls away from center, press F7 to disarm and stop
+   testing. Set `PS2_WHEEL_FFB_INVERT=1` before restarting to reverse the sign.
+   Never change direction while the motor is active.
+5. Press **F7** again to stop output. Loss of focus, calibration, device changes,
+   Start, quick load and USB reset also disarm the motor. Resume with F7. A driver
+   failure leaves the pad path available. Check the log for `[wheel]`.
+
+For a Windows executable built from these sources, run both commands in the same PowerShell window.
+
+```powershell
+$env:PS2_WHEEL_FFB = 'trace'
+.\RaceDriver2Recomp-Windows-x64.exe --controller-layout wheel
+```
+
+On Linux, prefix the existing launch command with `PS2_WHEEL_FFB=trace` and pass
+`--controller-layout wheel`. Only `trace` and integer percentages from 1 to 20
+are accepted. Clear the variable or set it to `0` to restore input-only operation.
+Keep this setting local to the game session.
+
+### What the game controls
+
+In USB mode the calibrated wheel uses its own steering, pedals, paddles,
+Start, Cross, Circle and hat report. It does not duplicate pedal presses
+on the pad. Keyboard and gamepad input remain separate. The IOP processes the game's own USB transfer lists and decodes
+the signed level of constant and variable Logitech forces, including slot play and
+stop commands. The SDL host sends a short constant effect only to the calibrated
+steering device. Separate pedals cannot be selected as the force target by pedal
+movement. The driver must support SDL2 constant force. No vibration fallback,
+automatic spring, friction, damper, clutch or H-pattern shifter is implemented.
+
+The first ten seconds of USB polling after reset or stop-all are muted. Arming
+ignores earlier commands. An effect lasts 80 ms and the host stops refreshing
+a command after 200 ms without a new one. Games that only send changes may lose
+sustained force. Test results on real hardware are still needed.
+
+Design references include the [GT5 Recomp wheel command and host split](https://github.com/MormonFTP-hub/gt5-recomp/blob/main/GT5/patches/ps3recomp.patch)
+and the [PCSX2 Driving Force protocol](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/USB/usb-pad/usb-pad-ff.cpp).
+The PS2 transfer handling and SDL2 output here are specific to this backend.
+
+### Repeating the feedback tests
+
+With a patched backend in `$b`, a C++20 compiler and the project root as the
+working directory, run the following in PowerShell. Adjust the SDL2 header directory
+if using a system installation. Neither test sends force to hardware.
+
+```powershell
+clang++ -std=c++20 "-I$b/runtime/include" "-I$b/runtime/src/iop" scripts/Test-WheelFeedback.cpp -o local/test-feedback.exe
+.\local\test-feedback.exe
+clang++ -std=c++20 "-I$b/runtime/include" "-I$b/host" "-I$b/third_party/sdl2/include/SDL2" scripts/Test-WheelMotor.cpp -o local/test-motor.exe
+.\local\test-motor.exe
+```
+
+### Scope of the virtual tests
+
+The Windows QA runner attached a virtual SDL2 steering device and a separate
+two-axis pedal device inside the test process. The test supplied calibration,
+substituted focus for the hidden window and used trace mode. No system
+wheel driver was installed and the host motor stayed off. The signed levels
+are game commands, not physical torque or a vendor compatibility rating.
+A physical test must confirm discovery, calibration, direction, force level,
+loss of focus and reconnect behavior on the actual driver.

@@ -1,0 +1,278 @@
+name: RecompLauncher packaging
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: Apple Silicon runner image
+        type: choice
+        default: macos-26
+        options:
+          - macos-15
+          - macos-26
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Validate the disc detector and launcher profile
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/ci | Out-Null
+          python -B -m unittest discover -s scripts -p 'test_game_disc.py'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B -m unittest discover -s scripts -p 'test_linux_tools.py'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B -m unittest discover -s scripts -p 'test_setup_repair.py'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Invoke-WebRequest 'https://recomplauncher.com/schema/recomplauncher.json' -OutFile build/ci/schema.json
+          python -m pip install jsonschema==4.23.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -c "import json, jsonschema; from pathlib import Path; jsonschema.validate(json.loads(Path('recomplauncher.json').read_text(encoding='utf-8')), json.loads(Path('build/ci/schema.json').read_text(encoding='utf-8')))"
+          exit $LASTEXITCODE
+
+      - name: Fetch pinned sources
+        shell: pwsh
+        run: |
+          $sources = Import-PowerShellDataFile scripts/WindowsPreviewSources.psd1
+          foreach ($source in $sources.Backend, $sources.Chd) {
+            $archive = Join-Path build/ci $source.File
+            Invoke-WebRequest $source.Url -OutFile $archive
+            if ((Get-FileHash -LiteralPath $archive).Hash -ne $source.SHA256) {
+              throw "Unexpected source checksum for $($source.File)."
+            }
+          }
+
+      - name: Check patches against fresh upstream source
+        shell: pwsh
+        run: |
+          $backend = (Import-PowerShellDataFile scripts/WindowsPreviewSources.psd1).Backend
+          Expand-Archive -LiteralPath (Join-Path 'build/ci' $backend.File) -DestinationPath build/ci/controller-patch-test
+          $parent = (Resolve-Path 'build/ci/controller-patch-test').Path
+          $source = Join-Path $parent $backend.Directory
+          if ($env:RUNNER_OS -eq 'Linux') {
+            # Match the source normalization in AppRun before applying LF patches.
+            $paths = @('runtime/src/system.cpp', 'runtime/src/quick_keys.inc', 'runtime/include/ps2/system.hpp', 'host/window.cpp', 'host/pad_test.cpp')
+            $paths += @('host/wheel.hpp', 'host/wheel_force.hpp', 'runtime/include/ps2/wheel_feedback.hpp', 'runtime/src/gs/gpu/gpu.cpp', 'runtime/src/iop/hw.cpp', 'runtime/src/iop/hw.hpp', 'runtime/src/iop/kernel.cpp')
+            foreach ($path in $paths) {
+              if (!(Test-Path -LiteralPath (Join-Path $source $path))) { continue }
+              $file = Join-Path $source $path
+              $text = [IO.File]::ReadAllText($file).Replace("`r`n", "`n")
+              [IO.File]::WriteAllText($file, $text, [Text.UTF8Encoding]::new($false))
+            }
+          }
+          $env:GIT_CEILING_DIRECTORIES = $parent
+          $patches = @('ps2-native-recomp-pad-pressure.patch', 'ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-wheel.patch', 'ps2-native-recomp-wheel2-feedback.patch', 'ps2-native-recomp-wheel3-toca.patch', 'ps2-native-recomp-display.patch')
+          if ($env:RUNNER_OS -eq 'Windows') {
+            $patches = (Import-PowerShellDataFile scripts/WindowsPreviewSources.psd1).Patches
+          }
+          foreach ($name in $patches) {
+            $patch = (Resolve-Path "patches/$name").Path
+            git -C $source apply --no-index $patch
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Build and verify the Windows EXE and catalog ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & ./scripts/New-WindowsPreview.ps1 -CatalogAsset -Destination build/ci/windows -BackendArchive (Join-Path 'build/ci' (Import-PowerShellDataFile scripts/WindowsPreviewSources.psd1).Backend.File) -ChdArchive build/ci/libchdr-v0.3.0.tar.gz
+          $package = Get-Item -LiteralPath build/ci/windows/RaceDriver2Recomp-Windows-x64.exe
+          & $package.FullName --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash 'build/ci/windows/recomplauncher.json').Hash -ne (Get-FileHash 'recomplauncher.json').Hash) {
+            throw 'The packaged profile differs from the source profile.'
+          }
+          $publishedHash = ((Get-Content -LiteralPath "$($package.FullName).sha256" -Raw) -split '\s+')[0]
+          if ((Get-FileHash -LiteralPath $package.FullName).Hash -ne $publishedHash) {
+            throw 'The Windows package checksum does not match.'
+          }
+          $zip = @(Get-ChildItem -LiteralPath build/ci/windows -File -Filter '*-Windows-x64.zip')
+          if ($zip.Count -ne 1) { throw 'Expected one Windows catalog ZIP.' }
+          $zipHash = ((Get-Content -LiteralPath "$($zip[0].FullName).sha256" -Raw) -split '\s+')[0]
+          if ((Get-FileHash -LiteralPath $zip[0].FullName).Hash -ne $zipHash) {
+            throw 'The catalog ZIP checksum does not match.'
+          }
+          Expand-Archive -LiteralPath $zip[0].FullName -DestinationPath build/ci/unpacked-windows
+          $members = @($package.Name, 'recomplauncher.json')
+          if (@(Compare-Object $members (Get-ChildItem -LiteralPath build/ci/unpacked-windows -Name)).Count) {
+            throw 'The catalog ZIP must contain only the portable EXE and its profile at the root.'
+          }
+          foreach ($member in $members) {
+            if ((Get-FileHash -LiteralPath "build/ci/unpacked-windows/$member").Hash -ne (Get-FileHash -LiteralPath "build/ci/windows/$member").Hash) {
+              throw "The catalog ZIP contains a different $member."
+            }
+          }
+
+      - name: Upload the verified Windows candidate
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: windows-release-candidate
+          path: |
+            build/ci/windows/RaceDriver2Recomp-Windows-x64.exe
+            build/ci/windows/RaceDriver2Recomp-Windows-x64.exe.sha256
+            build/ci/windows/RaceDriver2Recomp-v*-Windows-x64.zip
+            build/ci/windows/RaceDriver2Recomp-v*-Windows-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build and verify the Linux tarball
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          $version = '0.0.0-ci'
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $launcher = Get-Content -LiteralPath 'scripts/RaceDriver2Recomp.cs' -Raw
+            if ($launcher -notmatch 'internal const string Version = "([0-9]+\.[0-9]+\.[0-9]+)";') {
+              throw 'The launcher version is missing.'
+            }
+            $version = $Matches[1]
+          }
+          & ./scripts/New-LinuxAppDir.ps1 -Destination build/ci/AppDir -ArchiveCache build/ci -Version $version
+          foreach ($script in 'AppRun', 'support/LinuxPortableTools.sh', 'support/LinuxCompiler.sh') {
+            bash -n "build/ci/AppDir/$script"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $pack = @('scripts/Package-LinuxPreview.sh', 'build/ci/AppDir', 'build/ci/linux')
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $tools = @{
+              'appimagetool' = @('https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage', 'E8C1169C4AF66C3184D7EE110713D4BE04BEFE671FA358E2C1591EE840553B03')
+              'runtime-x86_64' = @('https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64', '617AA77314D57C8B8E4FAE9C3F0B35AF7B30D5529CB69E98F64F92510ED98A46')
+            }
+            foreach ($tool in 'appimagetool', 'runtime-x86_64') {
+              $path = "build/ci/$tool"
+              curl --fail --location --retry 3 --output $path $tools[$tool][0]
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              $actual = (Get-FileHash -LiteralPath $path).Hash
+              if ($actual -ne $tools[$tool][1]) {
+                throw "Unexpected checksum for ${tool}: $actual"
+              }
+              $pack += $path
+            }
+            chmod +x build/ci/appimagetool
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          bash @pack
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Push-Location build/ci/linux
+          try {
+            $package = Get-Item -Path *.tar.gz
+            sha256sum --check "$($package.Name).sha256"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            New-Item -ItemType Directory unpacked | Out-Null
+            tar -xzf $package.Name -C unpacked
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
+          $env:RECOMPLAUNCHER = '1'
+          $env:APPDIR = (Resolve-Path build/ci/linux/unpacked).Path
+          $env:APPIMAGE = $null
+          & "$env:APPDIR/AppRun" --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash "$env:APPDIR/recomplauncher.json").Hash -ne (Get-FileHash 'recomplauncher.json').Hash) {
+            throw 'The packaged profile differs from the source profile.'
+          }
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $image = Get-Item -Path 'build/ci/linux/*.AppImage'
+            Push-Location build/ci/linux
+            try {
+              sha256sum --check "$($image.Name).sha256"
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            } finally {
+              Pop-Location
+            }
+            $env:APPDIR = $null
+            $env:APPIMAGE_EXTRACT_AND_RUN = '1'
+            & $image.FullName --version
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Upload the verified Linux release packages
+        if: runner.os == 'Linux' && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: linux-release
+          path: |
+            build/ci/linux/*.AppImage
+            build/ci/linux/*.AppImage.sha256
+            build/ci/linux/*.tar.gz
+            build/ci/linux/*.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  attest-windows:
+    if: github.event_name == 'workflow_dispatch'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-release-candidate
+          path: candidate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: linux-release
+          path: linux
+      - name: Attest the verified Windows and Linux packages
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            candidate/RaceDriver2Recomp-Windows-x64.exe
+            candidate/RaceDriver2Recomp-v*-Windows-x64.zip
+            linux/*.AppImage
+            linux/*.tar.gz
+
+  macos:
+    if: github.event_name == 'workflow_dispatch'
+    needs: package
+    runs-on: ${{ inputs.macos_runner == 'macos-15' && 'macos-15' || 'macos-26' }}
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: linux-release
+          path: build/input
+      - name: Install native build dependencies
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_UPGRADE: '1'
+        run: |
+          brew install bash coreutils gnu-sed ninja sdl2 pkgconf
+          echo /opt/homebrew/bin >> "$GITHUB_PATH"
+      - name: Build, sign and mount the Apple Silicon disk image
+        run: /opt/homebrew/bin/bash scripts/Package-macOS.sh build/input/*.tar.gz RaceDriver2Recomp
+      - name: Attest the disk image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: build/mac/*.dmg
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: macos-release
+          path: |
+            build/mac/*.dmg
+            build/mac/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
